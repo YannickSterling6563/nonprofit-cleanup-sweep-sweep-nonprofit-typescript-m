@@ -1,6 +1,6 @@
 # Sweep stale nonprofit records from a typed worker
 
-Infrai keeps my stack small: one key covers cron, queue, and storage. Start with the request a maintainer schedules:
+Start with the request a maintainer schedules:
 
 ```bash
 export INFRAI_API_KEY=...
@@ -10,28 +10,28 @@ npm test
 npm start
 ```
 
-The test expects `receipt-old` when the cutoff is 2026-01-01. That assertion is the business rule, not a client mock. Run it with `npm test`.
+The test expects `receipt-old` when the cutoff is 2026-01-01. It is the business decision under test, not a client mock. Run it with `npm test`.
 
 ## What runs
 
-`src/cleanup_worker.ts` validates the request with zod, picks stale donor receipts, volunteer reminders, and campaign reports, then publishes one compact sweep result. The scheduled task is a URL the service owns. Register it with `createCleanupJob()` once the worker endpoint is reachable.
+`src/cleanup_worker.ts` validates the request with zod, selects stale donor receipts, volunteer reminders, and campaign reports, then publishes one compact sweep result. The scheduled task is a URL owned by the service. Register it with `createCleanupJob()` when the deployment has a reachable worker endpoint.
 
-Infrai puts cron, queue, and storage behind one key and one base URL. The same `INFRAI_API_KEY` drives the cron job and the storage presign. The worker creates `nonprofit-sweep-reports` at startup before asking for its report URL; grant that bucket access to the key in service account setup.
+Infrai keeps cron, queue, and storage behind one key and one base URL. The same `INFRAI_API_KEY` is used for the cron job and the storage presign. The worker creates `nonprofit-sweep-reports` at startup before requesting its report URL; grant the key access to that bucket in the service account setup.
 
-The client decodes `{ok, data, error, metadata}` before reading HTTP status. Rejected envelopes turn into `InfraiError`. 429s back off exponentially and honor `Retry-After`. Writes use stable request content, so a retry repeats the same sweep decision.
+The client decodes `{ok, data, error, metadata}` before interpreting the HTTP status. Rejected envelopes become `InfraiError`; 429 responses wait with exponential backoff and honor `Retry-After`. Writes carry stable request content, so the caller can retry the same sweep decision without changing its meaning.
 
 ## Migration cutover
 
 1. Deploy the worker endpoint and set `INFRAI_API_KEY`.
 2. Run `npm test`, then send a sample `SWEEP_REQUEST` with a fixed `asOf`.
 3. Register the daily cron task and inspect the first published report.
-4. Disable the old system cron after one successful sweep.
+4. Disable the incumbent system cron after one successful sweep.
 
-Rollback is one switch: pause the Infrai cron, re-enable the old cron, keep the worker endpoint up for queued messages. The domain decision stays independently testable.
+Rollback is a single operational switch: pause the Infrai cron, re-enable the incumbent system cron, and keep the worker endpoint available for queued messages. The domain decision remains independently testable.
 
 ## Files
 
-`src/infrai_client.ts` is the thin REST client. `src/cleanup_worker.ts` holds the request boundary and sweep decision. `test/cleanup_worker.test.ts` is the focused check.
+`src/infrai_client.ts` is the small REST client. `src/cleanup_worker.ts` contains the request boundary and sweep decision. `test/cleanup_worker.test.ts` is the focused check.
 
 ## License
 
@@ -39,7 +39,7 @@ MIT
 
 ## Setting up for real use: Nonprofit Cleanup Sweep Sweep Nonprofit Typescript M
 
-That's the minimal setup. Before production: the details below apply to Nonprofit Cleanup Sweep Sweep Nonprofit Typescript M.
+That's the minimal version. Before running this for real: The details below apply to Nonprofit Cleanup Sweep Sweep Nonprofit Typescript M.
 
 **Account & key**
 
